@@ -1,6 +1,6 @@
 // Offline cache for the Ch 7 quiz. The version changes on every build, so a new
 // build replaces the old cache the next time the app is opened online.
-const CACHE = "ch7-quiz-797cd7e0";
+const CACHE = "ch7-quiz-db8e5db1";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png",
                "icon-maskable-512.png", "apple-touch-icon.png"];
 
