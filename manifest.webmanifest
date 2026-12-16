@@ -1,7 +1,7 @@
 {
-  "name": "COM2413 Ch 7 Types Quiz",
-  "short_name": "Ch7 Quiz",
-  "description": "Practice inferring the most general type of Haskell functions.",
+  "name": "Revision Quiz",
+  "short_name": "Revision Quiz",
+  "description": "Daily multiple-choice practice: COM2413 Haskell and ECM2419 Databases.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
