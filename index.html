@@ -227,6 +227,11 @@ textarea.fallback{width:100%;min-height:180px;font:14px/1.4 var(--mono);border-r
 .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:600}
 .danger{color:var(--bad);border-color:var(--bad-line)}
 .btn.ghost.danger{color:var(--bad);border-color:var(--bad-line)}
+.syncbox{padding:14px 2px;border-bottom:1px solid var(--rule-2)}
+.syncbox b{display:block;font-weight:600;font-size:16px}
+.syncbox p{margin:2px 0 10px;font-size:14px;color:var(--ink-3)}
+.syncbox p.bad{color:var(--bad)}
+.syncbox input{width:100%;box-sizing:border-box;min-height:48px;margin:0 0 10px;padding:0 12px;border-radius:10px;border:1px solid var(--rule);background:var(--card);color:inherit;font:16px/1.4 var(--mono)}
 .foot{font-size:13px;color:var(--ink-3);text-align:center;margin:18px 0 6px}
 
 /* ---------- courses, multi-select, exam, knowledge (added for ECM2419) ---------- */
@@ -427,6 +432,9 @@ button.fcard:disabled{cursor:default;min-height:0;opacity:1}
       <div class="seg" role="group" aria-label="Theme">
         <button data-theme-v="auto" aria-pressed="true">Auto</button><button data-theme-v="light" aria-pressed="false">Light</button><button data-theme-v="dark" aria-pressed="false">Dark</button>
       </div></div>
+    <div class="syncbox"><b>Sync to my PC</b><p id="sync-msg" role="status"></p>
+      <input id="sync-code" type="text" aria-label="Connection code from your PC" placeholder="Paste the code from your PC" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <div class="dockrow"><button class="btn ghost" id="sync-go">Connect</button><button class="btn ghost" id="sync-off">Disconnect</button></div></div>
     <div class="btns">
       <button class="btn ghost danger" id="btn-reset">Reset all progress</button>
     </div>
@@ -462,7 +470,7 @@ DATA.papers.forEach(function(p){
 var PAPER="ch7", BANK=QS.ch7, COURSE="hs";
 function topicCfg(q){ var t=PP[q.paper].topics; for(var i=0;i<t.length;i++) if(t[i][0]===q.topic) return t[i]; return t[0]; }
 function papersOf(c){ return DATA.papers.filter(function(p){return p.course===c;}); }
-var ROUND=10, TIME_LIMIT=90, VERSION="86b1c0f1", LETTERS="ABCDE";
+var ROUND=10, TIME_LIMIT=90, VERSION="5ee3f20b", LETTERS="ABCDE";
 function MK(pid){ return PP[pid].marks||2; }  // marks per question in an exam paper
 
 /* ---------- My weeks: a set paper owns no questions; it gathers them from its sources by unit ---------- */
@@ -594,12 +602,64 @@ function save(){ if(memOnly){mem=S;return;} try{localStorage.setItem(STORE_KEY,J
 function rec(id){ return S.q[id]||(S.q[id]={seen:0,right:0,wrong:0,run:0,pending:false,lastWrong:0,lastSeen:0}); }
 function record(id,ok){
   var r=rec(id), now=Date.now();
+  syncChanged();
   r.seen++; r.lastSeen=now;
   if(ok){ r.right++; r.run++; if(r.pending && r.run>=2) r.pending=false; }
   else { r.wrong++; r.run=0; r.pending=true; r.lastWrong=now; }
   var t=today();
   if(S.days.last!==t){ S.days.streak=(S.days.last && dayDiff(S.days.last,t)===1)?S.days.streak+1:1; S.days.last=t; }
 }
+
+/* ---------- optional sync to the student's own PC (tools/sync). Off until a code is pasted in Settings. ---------- */
+// S.settings.sync = {url, token, device, n: changes made, sent: changes the PC has, at: last success}
+var syncBusy=false, syncErr="";
+function syncChanged(){ var c=S.settings.sync; if(c) c.n++; }
+function parseCode(t){ // https://<pc>.ts.net/quiz#<token>; plain http only for this same computer (tests)
+  var m=/^(https:\/\/[a-z0-9.-]+\.ts\.net\/[a-z]+|http:\/\/localhost:\d+)\/?#([\w-]{16,64})$/.exec(t.trim());
+  return m?{url:m[1],token:m[2]}:null;
+}
+function syncBody(){
+  var p=JSON.parse(JSON.stringify(S)); delete p.settings.sync;   // the code itself is never sent as data
+  return JSON.stringify({device:S.settings.sync.device,version:VERSION,progress:p});
+}
+function syncNow(force){
+  var c=S.settings.sync;
+  if(!c||syncBusy||(!force&&c.n===c.sent)) return;
+  var n=c.n, again=false, stop=window.AbortController?new AbortController():null, t=setTimeout(function(){ if(stop) stop.abort(); },15000);
+  syncBusy=true; renderSync();
+  fetch(c.url+"/progress",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+c.token},
+    body:syncBody(),signal:stop?stop.signal:undefined}).then(function(r){
+      if(r.status===401) throw new Error("code");
+      if(!r.ok) throw new Error("refused");
+      c.sent=n; c.at=Date.now(); syncErr=""; save(); again=S.settings.sync===c&&c.n!==n;
+    }).catch(function(e){
+      syncErr=e.message==="code"?"The PC refused this code. Disconnect, then paste a new one.":
+        e.message==="refused"?"The PC could not save it. Your progress is safe on this phone.":
+        "Can't reach your PC. Is it awake, with Tailscale on at both ends? Your progress is safe here and will be sent later.";
+      if(e.message!=="code"&&e.message!=="refused") checkBlocked();
+    }).then(function(){ clearTimeout(t); syncBusy=false; renderSync(); if(again) syncNow(); });
+}
+// Browsers ask before a public page may reach a private address. If that was refused, say so instead of blaming the PC.
+function checkBlocked(){
+  try{ navigator.permissions.query({name:"local-network-access"}).then(function(s){
+    if(s.state==="denied"&&syncErr){ syncErr="Your browser is blocking this. Allow local network access for this site in the browser's site settings, then tap Sync now."; renderSync(); }
+  }).catch(function(){}); }catch(e){}
+}
+function renderSync(){
+  var c=S.settings.sync, m=$("sync-msg");
+  $("sync-code").hidden=!!c; $("sync-off").hidden=!c; $("sync-go").textContent=c?"Sync now":"Connect"; $("sync-go").disabled=syncBusy;
+  m.className=syncErr?"bad":"";
+  m.textContent=syncBusy?"Sending...":syncErr?syncErr:!c?"Optional. Sends your progress to your own PC over Tailscale after each round. If the browser asks about your local network, tap Allow.":
+    c.at?"Last sent "+new Date(c.at).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+(c.n!==c.sent?". Newer answers are waiting.":"."):"Connected. Nothing sent yet.";
+}
+function syncConnect(){
+  if(S.settings.sync){ syncNow(true); return; }
+  var c=parseCode($("sync-code").value);
+  if(!c){ syncErr="That doesn't look like the code. It starts with https:// and has a # in it."; renderSync(); return; }
+  c.device=Array.from(crypto.getRandomValues(new Uint8Array(8)),function(x){return x.toString(16).padStart(2,"0");}).join("");
+  c.n=1; c.sent=0; c.at=0; S.settings.sync=c; $("sync-code").value=""; syncErr=""; save(); syncNow(true);
+}
+function syncOff(){ delete S.settings.sync; syncErr=""; save(); renderSync(); }
 
 /* ---------- helpers ---------- */
 var $=function(id){return document.getElementById(id);};
@@ -972,7 +1032,7 @@ function endRound(){
   a.forEach(function(x){ tagsOf(BY_ID[x.id]).forEach(function(t){ if(!tags[t]){tags[t]={r:0,n:0};tagOrder.push(t);} tags[t].n++; if(x.ok) tags[t].r++; }); });
   var missed=a.filter(function(x){return !x.ok;}).map(function(x){return x.id;});
   LAST={mode:R.mode,paper:R.paper,exam:exam,score:exam?score*MK(R.paper):score,n:exam?n*MK(R.paper):n,missed:missed,tags:tags,tagOrder:tagOrder,date:today()};
-  R=null;
+  R=null; syncNow();
   var p=PP[LAST.paper];
   $("end-title").firstChild.textContent=exam?"Paper marked":"Round complete";
   $("end-sub").textContent=p.endsub+" · "+modeLabel(LAST.mode,LAST.paper);
@@ -1148,7 +1208,7 @@ function syncSettings(){
   $("set-timer").setAttribute("aria-checked",String(!!S.settings.timer));
   applyTheme();
 }
-function openSheet(){ syncSettings(); $("sheet").hidden=false; $("btn-close-set").focus(); }
+function openSheet(){ syncSettings(); renderSync(); $("sheet").hidden=false; $("btn-close-set").focus(); }
 function closeSheet(){ $("sheet").hidden=true; $("btn-settings").focus(); }
 
 /* ---------- wire up ---------- */
@@ -1172,9 +1232,13 @@ $("set-timer").onclick=function(){ S.settings.timer=!S.settings.timer; save(); s
 document.querySelectorAll("[data-theme-v]").forEach(function(b){ b.onclick=function(){ S.settings.theme=b.getAttribute("data-theme-v"); save(); applyTheme(); }; });
 $("btn-reset").onclick=function(){
   if(confirm("Reset all progress? Missed questions, mastery, mock scores and streak will be cleared.")){
-    var keep=S.settings; S=blank(); S.settings=keep; save(); closeSheet(); renderHome();
+    var keep=S.settings; S=blank(); S.settings=keep; syncChanged(); save(); syncNow(); closeSheet(); renderHome();
   }
 };
+$("sync-go").onclick=syncConnect;
+$("sync-off").onclick=syncOff;
+window.addEventListener("online",function(){ syncNow(); });
+document.addEventListener("visibilitychange",function(){ if(!document.hidden) syncNow(); });   // catches up when the app comes back
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape" && !$("sheet").hidden) closeSheet();
 });
@@ -1185,6 +1249,7 @@ $("ver").textContent="Version "+VERSION+" · "+DATA.papers.filter(function(p){re
 
 setPaper(S.settings.paper||"ch7"); applyTheme(); renderHome();
 if(memOnly) showMemNotice();
+syncNow();
 
 /* ---------- offline ---------- */
 if("serviceWorker" in navigator && location.protocol!=="file:"){
