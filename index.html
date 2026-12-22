@@ -434,7 +434,8 @@ button.fcard:disabled{cursor:default;min-height:0;opacity:1}
       </div></div>
     <div class="syncbox"><b>Sync to my PC</b><p id="sync-msg" role="status"></p>
       <input id="sync-code" type="text" aria-label="Connection code from your PC" placeholder="Paste the code from your PC" autocomplete="off" autocapitalize="none" spellcheck="false">
-      <div class="dockrow"><button class="btn ghost" id="sync-go">Connect</button><button class="btn ghost" id="sync-off">Disconnect</button></div></div>
+      <div class="dockrow"><button class="btn ghost" id="sync-go">Connect</button><button class="btn ghost" id="sync-off">Disconnect</button></div>
+      <button class="btn primary" id="sync-hand" style="margin-top:10px" hidden>Send through my PC's page</button></div>
     <div class="btns">
       <button class="btn ghost danger" id="btn-reset">Reset all progress</button>
     </div>
@@ -470,7 +471,7 @@ DATA.papers.forEach(function(p){
 var PAPER="ch7", BANK=QS.ch7, COURSE="hs";
 function topicCfg(q){ var t=PP[q.paper].topics; for(var i=0;i<t.length;i++) if(t[i][0]===q.topic) return t[i]; return t[0]; }
 function papersOf(c){ return DATA.papers.filter(function(p){return p.course===c;}); }
-var ROUND=10, TIME_LIMIT=90, VERSION="5ee3f20b", LETTERS="ABCDE";
+var ROUND=10, TIME_LIMIT=90, VERSION="b42a5b84", LETTERS="ABCDE";
 function MK(pid){ return PP[pid].marks||2; }  // marks per question in an exam paper
 
 /* ---------- My weeks: a set paper owns no questions; it gathers them from its sources by unit ---------- */
@@ -645,9 +646,24 @@ function checkBlocked(){
     if(s.state==="denied"&&syncErr){ syncErr="Your browser is blocking this. Allow local network access for this site in the browser's site settings, then tap Sync now."; renderSync(); }
   }).catch(function(){}); }catch(e){}
 }
+// Some browsers never let an installed app reach a private address by itself, but opening the PC's own page is allowed.
+// So carry the progress there in the part after #, which browsers never put in a request. That page saves it and comes back.
+function syncByHand(){
+  var c=S.settings.sync; if(!c) return;
+  var gz=new Blob([syncBody()]).stream().pipeThrough(new CompressionStream("gzip"));
+  new Response(gz).arrayBuffer().then(function(buf){
+    var u=new Uint8Array(buf), s=""; for(var i=0;i<u.length;i++) s+=String.fromCharCode(u[i]);
+    location.href=c.url+"/send#"+new URLSearchParams({t:c.token,n:c.n,r:location.href.split("#")[0],b:btoa(s)});
+  });
+}
+function syncReturned(){ // back from the PC's page: #synced=<the change count it saved>
+  var m=/^#synced=(\d+)$/.exec(location.hash), c=S.settings.sync; if(!m) return;
+  try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){}
+  if(c&&+m[1]<=c.n){ c.sent=+m[1]; c.at=Date.now(); syncErr=""; save(); say("Progress saved on your PC."); }
+}
 function renderSync(){
   var c=S.settings.sync, m=$("sync-msg");
-  $("sync-code").hidden=!!c; $("sync-off").hidden=!c; $("sync-go").textContent=c?"Sync now":"Connect"; $("sync-go").disabled=syncBusy;
+  $("sync-code").hidden=!!c; $("sync-off").hidden=!c; $("sync-hand").hidden=!(c&&syncErr&&!syncBusy&&window.CompressionStream); $("sync-go").textContent=c?"Sync now":"Connect"; $("sync-go").disabled=syncBusy;
   m.className=syncErr?"bad":"";
   m.textContent=syncBusy?"Sending...":syncErr?syncErr:!c?"Optional. Sends your progress to your own PC over Tailscale after each round. If the browser asks about your local network, tap Allow.":
     c.at?"Last sent "+new Date(c.at).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+(c.n!==c.sent?". Newer answers are waiting.":"."):"Connected. Nothing sent yet.";
@@ -1237,6 +1253,7 @@ $("btn-reset").onclick=function(){
 };
 $("sync-go").onclick=syncConnect;
 $("sync-off").onclick=syncOff;
+$("sync-hand").onclick=syncByHand;
 window.addEventListener("online",function(){ syncNow(); });
 document.addEventListener("visibilitychange",function(){ if(!document.hidden) syncNow(); });   // catches up when the app comes back
 document.addEventListener("keydown",function(e){
@@ -1249,7 +1266,7 @@ $("ver").textContent="Version "+VERSION+" · "+DATA.papers.filter(function(p){re
 
 setPaper(S.settings.paper||"ch7"); applyTheme(); renderHome();
 if(memOnly) showMemNotice();
-syncNow();
+syncReturned(); syncNow();
 
 /* ---------- offline ---------- */
 if("serviceWorker" in navigator && location.protocol!=="file:"){
