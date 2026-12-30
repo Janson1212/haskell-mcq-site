@@ -1,6 +1,6 @@
 // Offline cache for the Revision Quiz (Haskell + Databases). The version changes on every build, so a new
 // build replaces the old cache the next time the app is opened online.
-const CACHE = "revision-quiz-672733ca";
+const CACHE = "revision-quiz-d8a10b4a";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png",
                "icon-maskable-512.png", "apple-touch-icon.png"];
 
