@@ -21,7 +21,7 @@
   --ok:#1d6b3a; --ok-bg:#e4f2e8; --ok-line:#5aa874;
   --bad:#a12c2c; --bad-bg:#f8e5e3; --bad-line:#d77a72;
   --code-bg:#f0ebdf; --code-ink:#1f2a3c; --shadow:0 1px 2px rgba(29,36,51,.06),0 2px 8px rgba(29,36,51,.05);
-  --pb-track:#e4dccb; --pb-track-tab:#d3c8b0; --pb-seen:#7fb0ff; --pb-mast:#1f3d73; --pb-mast-2:#2f5bab;   /* progress bars: seen = bright, mastered = dark */
+  --pb-track:#e4dccb; --pb-track-tab:#d3c8b0; --pb-seen:#7fb0ff; --pb-mast:#1d6b3a; --pb-mast-2:#2f8a50;   /* progress bars: seen = bright blue, mastered = dark green (the app's 'right' green; dark blue was too close to seen) */
   --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Noto Serif",serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,"Roboto Mono","Cascadia Mono","Noto Sans Mono","DejaVu Sans Mono",Consolas,monospace;
@@ -34,7 +34,7 @@
     --ok:#7dd69a; --ok-bg:#183223; --ok-line:#3f8a5a;
     --bad:#f19a91; --bad-bg:#3a1f1e; --bad-line:#a2524b;
     --code-bg:#23262e; --code-ink:#e6e2d8; --shadow:none; color-scheme:dark;
-    --pb-track:#2c3039; --pb-track-tab:#414652; --pb-seen:#a8c8ff; --pb-mast:#3a64b8; --pb-mast-2:#4f7fd8;
+    --pb-track:#2c3039; --pb-track-tab:#414652; --pb-seen:#a8c8ff; --pb-mast:#3f9a5f; --pb-mast-2:#52b874;
   }
 }
 :root[data-theme=dark]{
@@ -43,7 +43,7 @@
   --ok:#7dd69a; --ok-bg:#183223; --ok-line:#3f8a5a;
   --bad:#f19a91; --bad-bg:#3a1f1e; --bad-line:#a2524b;
   --code-bg:#23262e; --code-ink:#e6e2d8; --shadow:none; color-scheme:dark;
-    --pb-track:#2c3039; --pb-track-tab:#414652; --pb-seen:#a8c8ff; --pb-mast:#3a64b8; --pb-mast-2:#4f7fd8;
+    --pb-track:#2c3039; --pb-track-tab:#414652; --pb-seen:#a8c8ff; --pb-mast:#3f9a5f; --pb-mast-2:#52b874;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -525,7 +525,7 @@ DATA.papers.forEach(function(p){
 var PAPER="ch7", BANK=QS.ch7, COURSE="hs";
 function topicCfg(q){ var t=PP[q.paper].topics; for(var i=0;i<t.length;i++) if(t[i][0]===q.topic) return t[i]; return t[0]; }
 function papersOf(c){ return DATA.papers.filter(function(p){return p.course===c;}); }
-var ROUND=10, TIME_LIMIT=90, VERSION="f0db8587", LETTERS="ABCDE";
+var ROUND=10, TIME_LIMIT=90, VERSION="1f67af4a", LETTERS="ABCDE";
 function MK(pid){ return PP[pid].marks||2; }  // marks per question in an exam paper
 
 /* ---------- My weeks: a set paper owns no questions; it gathers them from its sources by unit ---------- */
