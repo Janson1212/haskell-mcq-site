@@ -21,6 +21,7 @@
   --ok:#1d6b3a; --ok-bg:#e4f2e8; --ok-line:#5aa874;
   --bad:#a12c2c; --bad-bg:#f8e5e3; --bad-line:#d77a72;
   --code-bg:#f0ebdf; --code-ink:#1f2a3c; --shadow:0 1px 2px rgba(29,36,51,.06),0 2px 8px rgba(29,36,51,.05);
+  --pb-track:#e4dccb; --pb-track-tab:#d3c8b0; --pb-seen:#7fb0ff; --pb-mast:#1f3d73; --pb-mast-2:#2f5bab;   /* progress bars: seen = bright, mastered = dark */
   --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Noto Serif",serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,"Roboto Mono","Cascadia Mono","Noto Sans Mono","DejaVu Sans Mono",Consolas,monospace;
@@ -33,6 +34,7 @@
     --ok:#7dd69a; --ok-bg:#183223; --ok-line:#3f8a5a;
     --bad:#f19a91; --bad-bg:#3a1f1e; --bad-line:#a2524b;
     --code-bg:#23262e; --code-ink:#e6e2d8; --shadow:none; color-scheme:dark;
+    --pb-track:#2c3039; --pb-track-tab:#414652; --pb-seen:#a8c8ff; --pb-mast:#3a64b8; --pb-mast-2:#4f7fd8;
   }
 }
 :root[data-theme=dark]{
@@ -41,6 +43,7 @@
   --ok:#7dd69a; --ok-bg:#183223; --ok-line:#3f8a5a;
   --bad:#f19a91; --bad-bg:#3a1f1e; --bad-line:#a2524b;
   --code-bg:#23262e; --code-ink:#e6e2d8; --shadow:none; color-scheme:dark;
+    --pb-track:#2c3039; --pb-track-tab:#414652; --pb-seen:#a8c8ff; --pb-mast:#3a64b8; --pb-mast-2:#4f7fd8;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -84,8 +87,28 @@ p code,li code,.why code,.explain code,.prompt code,.opt-text code,.refcard code
 .stat{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:10px 8px;text-align:center;box-shadow:var(--shadow)}
 .stat b{display:block;font:600 22px/1.2 var(--serif)}
 .stat span{font-size:12px;color:var(--ink-3);letter-spacing:.03em}
-.quiet{font-size:14px;color:var(--ink-3);margin:6px 2px 0}
-.quiet .bar{margin-top:6px}
+/* progress bars (2026-12-31): two fills on one track. .s = seen (bright), .m = mastered (dark), drawn on top */
+.pcard{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:12px 14px 10px;box-shadow:var(--shadow)}
+#ov{margin-top:14px}
+#pb{margin-top:12px}
+.pbhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+.pbk{font:600 12px/1.2 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.pbpct{font-size:13px;color:var(--ink-3);white-space:nowrap}
+.pbpct b{font:700 22px/1 var(--serif);color:var(--ink);margin-right:2px}
+.pbar{position:relative;display:block;background:var(--pb-track);border-radius:99px;overflow:hidden}
+.pbar.big{height:14px}
+.pbar.mini{height:6px;width:78%;margin:6px auto 2px}
+.papers .pbar.mini{background:var(--pb-track-tab)}   /* the tab strip is darker than a card, so the track needs more contrast there */
+.pbar>i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;transition:width .5s ease}
+.pbar>.s{background-color:var(--pb-seen)}
+.pbar>.m{background-color:var(--pb-mast);background-image:linear-gradient(90deg,var(--pb-mast),var(--pb-mast-2))}
+.pbleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:14px;color:var(--ink-2)}
+.pbleg b{font-weight:700;color:var(--ink)}
+.pbleg .pbsw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.pbleg .pbsw.s{background:var(--pb-seen)}
+.pbleg .pbsw.m{background:var(--pb-mast)}
+.pbleg .of{color:var(--ink-3)}
+.pbline{margin:6px 0 0;font-size:13px;color:var(--ink-3)}
 h3.sec{font:600 13px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin:26px 2px 10px}
 .modes{display:grid;gap:10px}
 .mode{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:14px 16px;text-align:left;cursor:pointer;
@@ -333,8 +356,19 @@ button.fcard:disabled{cursor:default;min-height:0;opacity:1}
     </button>
   </div></header>
   <div class="wrap">
+    <div class="pcard" id="ov">
+      <div class="pbhead"><span class="pbk" id="ov-k">All courses</span><span class="pbpct"><b id="ov-pct">0%</b> mastered</span></div>
+      <div class="pbar big" role="img" id="ov-bar" aria-label="No progress yet"><i class="s" id="ov-seen"></i><i class="m" id="ov-mast"></i></div>
+      <div class="pbleg" id="ov-leg"></div>
+    </div>
     <div class="papers courses" role="tablist" aria-label="Choose a course" id="courses"></div>
     <div class="papers" role="tablist" aria-label="Choose a paper" id="papers"></div>
+    <div class="pcard" id="pb">
+      <div class="pbhead"><span class="pbk" id="pb-k">This paper</span><span class="pbpct"><b id="pb-pct">0%</b> <span id="pb-pl">mastered</span></span></div>
+      <div class="pbar big" role="img" id="pb-bar" aria-label="No progress yet"><i class="s" id="pb-seen"></i><i class="m" id="pb-mast"></i></div>
+      <div class="pbleg" id="pb-leg"></div>
+      <p class="pbline" id="st-line">Not started yet.</p>
+    </div>
     <div class="hero">
       <div class="kicker" id="home-kicker">Paper · Chapter 7</div>
       <h2 id="home-title">Most general types</h2>
@@ -354,7 +388,6 @@ button.fcard:disabled{cursor:default;min-height:0;opacity:1}
       <div class="stat"><b id="st-review">0</b><span id="st-l2">to review</span></div>
       <div class="stat"><b id="st-streak">0</b><span id="st-l3">day streak</span></div>
     </div>
-    <div class="quiet"><span id="st-line">Not started yet.</span><div class="bar" aria-hidden="true"><i id="st-bar"></i></div></div>
 
     <h3 class="sec">Start a round</h3>
     <div class="modes">
@@ -492,7 +525,7 @@ DATA.papers.forEach(function(p){
 var PAPER="ch7", BANK=QS.ch7, COURSE="hs";
 function topicCfg(q){ var t=PP[q.paper].topics; for(var i=0;i<t.length;i++) if(t[i][0]===q.topic) return t[i]; return t[0]; }
 function papersOf(c){ return DATA.papers.filter(function(p){return p.course===c;}); }
-var ROUND=10, TIME_LIMIT=90, VERSION="3b36fbff", LETTERS="ABCDE";
+var ROUND=10, TIME_LIMIT=90, VERSION="f0db8587", LETTERS="ABCDE";
 function MK(pid){ return PP[pid].marks||2; }  // marks per question in an exam paper
 
 /* ---------- My weeks: a set paper owns no questions; it gathers them from its sources by unit ---------- */
@@ -1177,15 +1210,43 @@ function setCourse(c){
   var last=S.settings.lastPaper&&S.settings.lastPaper[c];
   setPaper(last&&PP[last]&&PP[last].course===c?last:papersOf(c)[0].id);
 }
-function tabsHTML(list,cur,prefix){
+function tabsHTML(list,cur,prefix,extra){
   return list.map(function(x){
-    return '<button role="tab" id="'+prefix+x.id+'"'+(x.kind==="set"?' class="wide"':'')+' aria-selected="'+(x.id===cur)+'">'+esc(x.tab||x.label)+'<small>'+esc(x.tabsub||x.short||"")+'</small></button>';
+    return '<button role="tab" id="'+prefix+x.id+'"'+(x.kind==="set"?' class="wide"':'')+' aria-selected="'+(x.id===cur)+'">'+esc(x.tab||x.label)+'<small>'+esc(x.tabsub||x.short||"")+'</small>'+(extra?extra(x):'')+'</button>';
   }).join("");
+}
+/* ---------- progress bars: seen (bright) and mastered (dark) on one track ---------- */
+var COURSE_IDS={};
+function courseIds(c){   // every question and card of a course; My weeks only reuses the other tabs, so it is left out
+  return COURSE_IDS[c]||(COURSE_IDS[c]=papersOf(c).filter(function(p){return p.kind!=="set";})
+    .reduce(function(a,p){ return a.concat(p.questions.map(function(q){return q.id;})); },[]));
+}
+function tally(ids){ var s=0,m=0; ids.forEach(function(id){ var r=S.q[id]; if(r&&r.seen){ s++; if(isMastered(id)) m++; } }); return {n:ids.length,s:s,m:m}; }
+function pctOf(a,b){ return b?a/b*100:0; }
+function pctTxt(a,b){ var v=pctOf(a,b); return (v>0&&v<1?"<1":String(Math.round(v)))+"%"; }
+function fmt(n){ return Number(n).toLocaleString("en-GB"); }
+function paintBar(pre,seen,mast,total,label){
+  $(pre+"-seen").style.width=pctOf(seen,total)+"%"; $(pre+"-mast").style.width=pctOf(mast,total)+"%";
+  $(pre+"-bar").setAttribute("aria-label",label);
+}
+function legendHTML(t,word){
+  return '<span><i class="pbsw s"></i>Seen <b>'+fmt(t.s)+'</b></span><span><i class="pbsw m"></i>'+word+' <b>'+fmt(t.m)+'</b></span><span class="of">of '+fmt(t.n)+'</span>';
+}
+function miniBar(t){
+  return '<span class="pbar mini" aria-hidden="true"><i class="s" style="width:'+pctOf(t.s,t.n)+'%"></i><i class="m" style="width:'+pctOf(t.m,t.n)+'%"></i></span>';
+}
+function renderOverall(){
+  var all=DATA.courses.reduce(function(a,c){ return a.concat(courseIds(c.id)); },[]), t=tally(all);
+  $("ov-k").textContent="All "+DATA.courses.length+" courses";
+  $("ov-pct").textContent=pctTxt(t.m,t.n);
+  paintBar("ov",t.s,t.m,t.n,"All courses: seen "+t.s+", mastered "+t.m+" of "+t.n);
+  $("ov-leg").innerHTML=legendHTML(t,"Mastered");
 }
 function renderHome(){
   var p=PP[PAPER], exam=p.kind==="exam";
   $("home-sub").textContent=CC[COURSE].sub;
-  var cs=$("courses"); cs.innerHTML=tabsHTML(DATA.courses,COURSE,"c-");
+  renderOverall();
+  var cs=$("courses"); cs.innerHTML=tabsHTML(DATA.courses,COURSE,"c-",function(c){ return miniBar(tally(courseIds(c.id))); });
   cs.querySelectorAll("button").forEach(function(b){ b.onclick=function(){ setCourse(b.id.slice(2)); renderHome(); }; });
   var ps=$("papers"), list=papersOf(COURSE); ps.innerHTML=tabsHTML(list,PAPER,"p-");
   var nt=list.filter(function(x){return x.kind!=="set";}).length; ps.classList.toggle("three",nt===3||nt===5||nt===6);
@@ -1201,7 +1262,11 @@ function renderHome(){
     $("st-review").textContent=e?e.last:"–"; $("st-l2").textContent="last /"+full;
     $("st-streak").textContent=e?e.n:0; $("st-l3").textContent=e&&e.n===1?"attempt":"attempts";
     $("st-line").textContent=e?("Last sat "+e.date+" · best "+e.best+" of "+full):"Not sat yet. No timer: take it at your own pace.";
-    $("st-bar").style.width=(e?e.best/full*100:0)+"%";
+    $("pb-k").textContent=p.tab||"This paper"; $("pb-pl").textContent="best score";
+    $("pb-pct").textContent=e?pctTxt(e.best,full):"–";
+    paintBar("pb",0,e?e.best:0,full,e?("Best score "+e.best+" of "+full):"Not sat yet");
+    $("pb-leg").innerHTML=e?('<span><i class="pbsw m"></i>Best score <b>'+e.best+'</b></span><span class="of">of '+full+' · last '+e.last+'</span>'):'';
+    $("pb-leg").hidden=!e;   // not sat yet: the line below already says so
     $("m-exam-sub").textContent=BANK.length+" questions · "+MK(PAPER)+" marks each · marked at the end";
     $("m-missed-b").textContent="Practise the ones I missed";
     $("m-missed-sub").textContent=pend?(pend+" to clear, with instant feedback"):"Sit the paper first";
@@ -1211,11 +1276,15 @@ function renderHome(){
     $("st-mastered").textContent=mastered; $("st-l1").textContent=cards?"known":"mastered";
     $("st-review").textContent=pend; $("st-l2").textContent=cards?"to relearn":"to review";
     $("st-streak").textContent=streak; $("st-l3").textContent="day streak";
-    $("st-line").textContent=seen?("Seen "+seen+" of "+BANK.length+" · "+mastered+(cards?" known (Got it twice in a row)":" mastered (right twice in a row)"))
+    $("st-line").textContent=seen?(cards?"Known = Got it twice in a row.":"Mastered = right twice in a row.")
       :(cards?"Not started yet. Study gives you unseen cards first.":"Not started yet. Mixed mode is a good first round.");
     if(set) $("st-line").textContent=!BANK.length?("Tick the "+p.unit+"s you've studied to begin."):
-      ("Seen "+seen+" of "+BANK.length+" in your "+plural(setCfg(COURSE).units.length,p.unit)+" · "+mastered+" mastered (right or Got it twice in a row)");
-    $("st-bar").style.width=(BANK.length?mastered/BANK.length*100:0)+"%";
+      ("In your "+plural(setCfg(COURSE).units.length,p.unit)+". Mastered = right or Got it twice in a row.");
+    var word=cards?"Known":"Mastered";
+    $("pb-k").textContent=p.tab||"This paper"; $("pb-pl").textContent=word.toLowerCase();
+    $("pb-pct").textContent=pctTxt(mastered,BANK.length);
+    paintBar("pb",seen,mastered,BANK.length,"Seen "+seen+", "+word.toLowerCase()+" "+mastered+" of "+BANK.length);
+    $("pb-leg").innerHTML=legendHTML({n:BANK.length,s:seen,m:mastered},word); $("pb-leg").hidden=false;
     var th="";
     if(!set) p.topics.forEach(function(t){ th+='<button class="mode" id="m-t-'+esc(t[0])+'" data-topic="'+esc(t[0])+'"><span class="mt"><b>'+esc(t[1])+'</b><span>'+esc(t[2])+'</span></span></button>'; });
     $("m-topics").innerHTML=th;
